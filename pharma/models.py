@@ -35,14 +35,39 @@ class Product(models.Model):
 
 class Order(models.Model):
 
+    # Stato del pagamento
     STATUS_CHOICES = [
         ("pending", "In attesa di pagamento"),
         ("paid", "Pagato"),
+        ("failed", "Pagamento non riuscito"),
+        ("refunded", "Rimborsato"),
     ]
 
+    # Stato dell'ordine
+    ORDER_STATUS_CHOICES = [
+        ("received", "Ordine ricevuto"),
+        ("confirmed", "Ordine confermato"),
+        ("preparing", "In preparazione"),
+        ("ready", "Pronto"),
+        ("completed", "Completato"),
+        ("cancelled", "Annullato"),
+    ]
+
+    # Modalita di consegna
     DELIVERY_CHOICES = [
     ("home", "Spedizione a domicilio"),
     ("pickup", "Ritiro in farmacia"),
+    ]
+
+    # Stato della consegna
+    DELIVERY_STATUS_CHOICES = [
+        ("pending", "In attesa"),
+        ("ready_for_pickup", "Pronto per il ritiro"),
+        ("ready_to_ship", "Pronto per la spedizione"),
+        ("shipped", "Spedito"),
+        ("delivered", "Consegnato"),
+        ("picked_up", "Ritirato"),
+        ("delivery_issue", "Problema di consegna"),
     ]
 
     customer_name = models.CharField(max_length=255)
@@ -63,9 +88,25 @@ class Order(models.Model):
         default=0
     )
 
+    # Stato del pagamento 
     status = models.CharField(
         max_length=20,
         choices=STATUS_CHOICES,
+        default="pending",
+        verbose_name="Stato pagamento"
+    )
+
+    # Stato dell'ordine
+    order_status = models.CharField(
+        max_length=20,
+        choices=ORDER_STATUS_CHOICES,
+        default="received"
+    )
+
+    # Stato della consegna
+    delivery_status = models.CharField(
+        max_length=30,
+        choices=DELIVERY_STATUS_CHOICES,
         default="pending"
     )
 

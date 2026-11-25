@@ -226,6 +226,10 @@ class OrderPay(APIView):
 
             # Confermo il pagamento simulato
             order.status = "paid"
+            
+            # Aggiorno lo stato dell'ordine
+            order.order_status = "confirmed"
+
             order.payment_method = "carta (simulata)"
             order.card_last4 = card_number[-4:]
             order.transaction_id = f"SIM-{order.id:06d}"

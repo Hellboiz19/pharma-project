@@ -14,6 +14,44 @@ function readError(data) {
   return messages || "Si è verificato un errore. Riprova.";
 }
 
+function getPaymentStatus(status) {
+  const labels = {
+    pending: "In attesa di pagamento",
+    paid: "Pagato",
+    failed: "Pagamento non riuscito",
+    refunded: "Rimborsato",
+  };
+
+  return labels[status] || status;
+}
+
+function getOrderStatus(status) {
+  const labels = {
+    received: "Ordine ricevuto",
+    confirmed: "Ordine confermato",
+    preparing: "In preparazione",
+    ready: "Pronto",
+    completed: "Completato",
+    cancelled: "Annullato",
+  };
+
+  return labels[status] || status;
+}
+
+function getDeliveryStatus(status) {
+  const labels = {
+    pending: "In attesa",
+    ready_for_pickup: "Pronto per il ritiro",
+    ready_to_ship: "Pronto per la spedizione",
+    shipped: "Spedito",
+    delivered: "Consegnato",
+    picked_up: "Ritirato",
+    delivery_issue: "Problema di consegna",
+  };
+
+  return labels[status] || status;
+}
+
 function PaymentPage({ cart, onClear }) {
 
   const [form, setForm] = useState({
@@ -179,7 +217,18 @@ function PaymentPage({ cart, onClear }) {
         </p>
 
         <p>
-          Stato ordine: <strong>{cashOrder.status}</strong>
+          Stato pagamento:{" "}
+          <strong>{getPaymentStatus(cashOrder.status)}</strong>
+        </p>
+
+        <p>
+          Stato ordine:{" "}
+          <strong>{getOrderStatus(cashOrder.order_status)}</strong>
+        </p>
+
+        <p>
+          Stato consegna:{" "}
+          <strong>{getDeliveryStatus(cashOrder.delivery_status)}</strong>
         </p>
 
         <div className="summary">
@@ -226,7 +275,18 @@ function PaymentPage({ cart, onClear }) {
         </p>
 
         <p>
-          Stato ordine: <strong>{paidOrder.status}</strong>
+          Stato pagamento:{" "}
+          <strong>{getPaymentStatus(paidOrder.status)}</strong>
+        </p>
+
+        <p>
+          Stato ordine:{" "}
+          <strong>{getOrderStatus(paidOrder.order_status)}</strong>
+        </p>
+
+        <p>
+          Stato consegna:{" "}
+          <strong>{getDeliveryStatus(paidOrder.delivery_status)}</strong>
         </p>
 
         <div className="summary">

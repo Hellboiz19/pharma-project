@@ -85,12 +85,17 @@ def confirm_cash_payment(modeladmin, request, queryset):
 
                 # Conferma incasso
                 order.status = "paid"
+                order.order_status = "completed"
+                order.delivery_status = "picked_up"
+                
                 order.paid_at = timezone.now()
                 order.transaction_id = f"CASH-{order.id:06d}"
 
                 order.save(
                     update_fields=[
                         "status",
+                        "order_status",
+                        "delivery_status",
                         "paid_at",
                         "transaction_id",
                     ]
@@ -117,6 +122,8 @@ class OrderAdmin(admin.ModelAdmin):
         "delivery_method",
         "payment_method",
         "status",
+        "order_status",
+        "delivery_status",
         "total",
         "created_at",
     ]
@@ -138,4 +145,21 @@ class OrderAdmin(admin.ModelAdmin):
     inlines = [OrderItemInline]
 
     actions = [confirm_cash_payment]
+
+    def save_model(self, request, obj, form, change):
+
+        # Quando l'ordine è pronto
+        if obj.order_status == "ready":
+
+            if obj.delivery_method == "pickup":
+                obj.delivery_status = "ready_for_pickup"
+
+            elif obj.delivery_method == "home":
+                obj.delivery_status = "ready_to_ship"
+
+        # Quando il cliente ha ricevuto o ritirato l'ordine
+        if obj.delivery_status in ["delivered", "picked_up"]:
+            obj.order_status = "completed"
+
+        super().save_model(request, obj, form, change)
 
