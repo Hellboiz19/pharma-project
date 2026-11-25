@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { Link } from "react-router-dom";
-import "./ProductsPage.css";
+import "../components/ProductsPage.css";
 
 function ProductsPage({ products, categories, cart, onAdd }) {
   const [selectedCategory, setSelectedCategory] = useState("all");

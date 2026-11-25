@@ -1,3 +1,14 @@
+from django.conf import settings
+from django.contrib.auth import get_user_model
+from django.contrib.auth.tokens import default_token_generator
+from django.core.mail import send_mail
+from django.utils.encoding import force_bytes
+from django.utils.http import urlsafe_base64_encode
+
+from rest_framework import status
+from rest_framework.permissions import AllowAny, IsAuthenticated
+from rest_framework.authentication import TokenAuthentication
+from rest_framework.authtoken.models import Token
 
 import re
 from decimal import Decimal
@@ -16,16 +27,27 @@ from .serializers import (
     ProductSerializer,
     OrderCreateSerializer,
     OrderSerializer,
+    SignUpSerializer,
+    SignInSerializer,
+    ForgotPasswordSerializer,
+    ResetPasswordSerializer,
 )
 
+User = get_user_model()
+
+#Products
 
 class ProductList(ListAPIView):
     queryset = Product.objects.all()
     serializer_class = ProductSerializer
 
+#Categories
+
 class CategoryList(ListAPIView):
     queryset = Category.objects.order_by("name")
     serializer_class = CategorySerializer
+
+#OrderCreate
 
 class OrderCreate(APIView):
     def post(self, request):
@@ -120,6 +142,7 @@ class OrderCreate(APIView):
             status=201
         )
 
+#OrderPay
 
 class OrderPay(APIView):
 
@@ -213,3 +236,151 @@ class OrderPay(APIView):
             return Response(
                 OrderSerializer(order).data
             )
+
+ #SignUp        
+
+class SignUpView(APIView):
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        serializer = SignUpSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        user = serializer.save()
+
+        token, created = Token.objects.get_or_create(user=user)
+
+        return Response(
+            {
+                "message": "Registrazione completata.",
+                "token": token.key,
+                "user": {
+                    "id": user.id,
+                    "username": user.username,
+                    "email": user.email,
+                },
+            },
+            status=status.HTTP_201_CREATED
+        )
+
+
+#SignIn
+
+
+class SignInView(APIView):
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        serializer = SignInSerializer(
+            data=request.data,
+            context={"request": request}
+        )
+
+        serializer.is_valid(raise_exception=True)
+
+        user = serializer.validated_data["user"]
+
+        token, created = Token.objects.get_or_create(user=user)
+
+        return Response(
+            {
+                "message": "Accesso effettuato.",
+                "token": token.key,
+                "user": {
+                    "id": user.id,
+                    "username": user.username,
+                    "email": user.email,
+                },
+            },
+            status=status.HTTP_200_OK
+        )
+
+#Logout    
+
+class LogoutView(APIView):
+    authentication_classes = [TokenAuthentication]
+    permission_classes = [IsAuthenticated]
+
+    def post(self, request):
+        Token.objects.filter(user=request.user).delete()
+
+        return Response(
+            {"message": "Logout effettuato."},
+            status=status.HTTP_200_OK
+        )
+
+#Forgot Password
+
+class ForgotPasswordView(APIView):
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        serializer = ForgotPasswordSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        email = serializer.validated_data["email"]
+
+        user = User.objects.filter(
+            email__iexact=email,
+            is_active=True
+        ).first()
+
+        if user:
+            uid = urlsafe_base64_encode(force_bytes(user.pk))
+
+            token = default_token_generator.make_token(user)
+
+            reset_url = (
+                f"{settings.FRONTEND_URL.rstrip('/')}"
+                f"/reset-password?uid={uid}&token={token}"
+            )
+
+        if settings.DEBUG:
+            print(f"\n>>> LINK RESET PASSWORD: {reset_url}\n")
+
+        else:
+            message = (
+                f"Ciao {user.username},\n\n"
+                "Hai richiesto di reimpostare la password.\n\n"
+                f"Apri questo link per procedere:\n{reset_url}\n\n"
+                "Se non hai richiesto tu questa operazione, "
+                "ignora questa email."
+            )
+
+            send_mail(
+                subject="Reimpostazione password - Pharma",
+                message=message,
+                from_email=settings.DEFAULT_FROM_EMAIL,
+                recipient_list=[user.email],
+                fail_silently=False,
+            )
+
+        return Response(
+            {
+                "message": (
+                    "Se l'indirizzo email è registrato, "
+                    "riceverai le istruzioni per reimpostare la password."
+                )
+            },
+            status=status.HTTP_200_OK
+        )
+
+#Reset Password
+
+class ResetPasswordView(APIView):
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        serializer = ResetPasswordSerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+
+        user = serializer.save()
+
+        # Invalido i vecchi token di accesso
+        Token.objects.filter(user=user).delete()
+
+        return Response(
+            {
+                "message": "Password aggiornata correttamente."
+            },
+            status=status.HTTP_200_OK
+        )

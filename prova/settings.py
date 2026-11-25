@@ -41,6 +41,7 @@ INSTALLED_APPS = [
     'django.contrib.messages',
     'django.contrib.staticfiles',
     'rest_framework',
+    'rest_framework.authtoken',
     'corsheaders',
     'pharma'
 ]
@@ -137,3 +138,5 @@ MAILERS = {
     },
 }
 
+DEFAULT_FROM_EMAIL = 'noreply@pharma.local'
+FRONTEND_URL = 'http://localhost:5173'

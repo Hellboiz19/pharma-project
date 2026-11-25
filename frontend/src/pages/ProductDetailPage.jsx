@@ -1,6 +1,6 @@
 import { useParams, Link } from "react-router-dom";
 import { BACKEND_URL } from "../config";
-import "./ProductDetailPage.css";
+import "../components/ProductDetailPage.css";
 
 function ProductDetailPage({ products, onAdd }) {
   const { productID } = useParams();

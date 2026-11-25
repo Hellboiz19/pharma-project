@@ -106,3 +106,45 @@
     padding: 8px 10px;
   }
 }
+
+/* LINK DI LOGIN NELLA NAVBAR */
+
+.navbar-auth {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-left: auto;
+  margin-right: 20px;
+}
+
+.navbar-user {
+  color: #374151;
+  font-weight: 500;
+}
+
+.nav-link {
+  padding: 9px 16px;
+  border: 1px solid transparent;
+  border-radius: 8px;
+  background: transparent;
+  color: #1e40af;
+  font-family: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background-color 0.2s;
+}
+
+.nav-link:hover {
+  background-color: #eff6ff;
+}
+
+.nav-link-primary {
+  background-color: #1e40af;
+  color: white;
+}
+
+.nav-link-primary:hover {
+  background-color: #1d4ed8;
+}

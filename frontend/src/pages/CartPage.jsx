@@ -1,6 +1,6 @@
 import { Link } from "react-router-dom";
 import { getCartTotal, formatPrice } from "../utils";
-import "./CartPage.css";
+import "../components/CartPage.css";
 
 function CartPage({ cart, onIncrease, onDecrease, onRemove, onClear }) {
   const total = getCartTotal(cart);

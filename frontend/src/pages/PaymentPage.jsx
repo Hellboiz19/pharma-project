@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Link } from "react-router-dom";
 import { API_URL } from "../config";
 import { getCartTotal, formatPrice } from "../utils";
-import "./PaymentPage.css";
+import "../components/PaymentPage.css";
 
 function readError(data) {
   if (data.error) return data.error;

@@ -7,6 +7,10 @@ import CartPage from "./pages/CartPage";
 import ProductsPage from "./pages/ProductsPage";
 import PaymentPage from "./pages/PaymentPage";
 import ProductDetailPage from "./pages/ProductDetailPage";
+import SignUpPage from "./pages/SignUpPage";
+import SignInPage from "./pages/SignInPage";
+import ForgotPasswordPage from "./pages/ForgotPasswordPage";
+import ResetPasswordPage from "./pages/ResetPasswordPage";
 
 import "./App.css";
 
@@ -29,6 +33,20 @@ async function loadData(path, setter, errorMessage) {
 
 function App() {
   const location = useLocation();
+
+  const [authUser, setAuthUser] = useState(() => {
+    try {
+      const saved = localStorage.getItem("authUser");
+      return saved ? JSON.parse(saved) : null;
+    } catch {
+      return null;
+    }
+  });
+
+  const [authToken, setAuthToken] = useState(
+    () => localStorage.getItem("authToken")
+  );
+
 
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
@@ -149,6 +167,31 @@ function App() {
     0
   );
 
+  const handleLogin = (user, token) => {
+  setAuthUser(user);
+  setAuthToken(token);
+  };
+
+  const handleLogout = async () => {
+    try {
+      if (authToken) {
+        await fetch(`${API_URL}/auth/logout/`, {
+          method: "POST",
+          headers: {
+            Authorization: `Token ${authToken}`,
+          },
+        });
+      }
+    } catch (error) {
+      console.error("Errore durante il logout:", error);
+    } finally {
+      localStorage.removeItem("authToken");
+      localStorage.removeItem("authUser");
+      setAuthToken(null);
+      setAuthUser(null);
+    }
+  };
+
   return (
     <div className="container">
       <ToastContainer
@@ -162,6 +205,20 @@ function App() {
           <span className="logo-icon">✚</span>
           <span>Pharma</span>
         </Link>
+        
+        {authUser ? (
+          <div className="navbar-auth">
+            <span className="navbar-user">Ciao, {authUser.username}</span>
+            <button className="nav-link" onClick={handleLogout}>
+              Logout
+            </button>
+          </div>
+        ) : (
+          <div className="navbar-auth">
+            <Link to="/signin" className="nav-link">Sign In</Link>
+            <Link to="/signup" className="nav-link nav-link-primary">Sign Up</Link>
+          </div>
+        )}
 
         <Link to="/cart" className="navbar-cart">
           <span>🛒</span>
@@ -218,6 +275,26 @@ function App() {
               onClear={clearCart}
             />
           }
+        />
+
+        <Route
+          path="/signup"
+          element={<SignUpPage onLogin={handleLogin} />}
+        />
+
+        <Route
+          path="/signin"
+          element={<SignInPage onLogin={handleLogin} />}
+        />
+
+        <Route
+          path="/forgot-password"
+          element={<ForgotPasswordPage />}
+        />
+
+        <Route
+          path="/reset-password"
+          element={<ResetPasswordPage />}
         />
       </Routes>
     </div>
