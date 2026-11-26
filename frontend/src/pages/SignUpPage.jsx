@@ -1,9 +1,9 @@
 import { useState } from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link } from "react-router-dom";
 import { API_URL } from "../config";
 
-function SignUpPage({ onLogin }) {
-  const navigate = useNavigate();
+function SignUpPage() {
+  
 
   const [form, setForm] = useState({
     username: "",
@@ -14,6 +14,7 @@ function SignUpPage({ onLogin }) {
 
   const [error, setError] = useState("");
   const [loading, setLoading] = useState(false);
+  const [message, setMessage] = useState("");
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -49,14 +50,10 @@ function SignUpPage({ onLogin }) {
         return;
       }
 
-      localStorage.setItem("authToken", data.token);
-      localStorage.setItem("authUser", JSON.stringify(data.user));
-
-      if (onLogin) {
-        onLogin(data.user, data.token);
-      }
-
-      navigate("/");
+      setMessage(
+        data.message ||
+        "Registrazione completata! Controlla la tua email per attivare l'account."
+      );
     } catch {
       setError("Impossibile contattare il server Django.");
     } finally {
@@ -114,6 +111,10 @@ function SignUpPage({ onLogin }) {
         </label>
 
         {error && <p className="error">{error}</p>}
+
+        {message && (
+          <p className="success">{message}</p>
+        )}
 
         <button className="btn" type="submit" disabled={loading}>
           {loading ? "Registrazione..." : "Sign Up"}

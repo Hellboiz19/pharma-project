@@ -2,8 +2,8 @@ from django.conf import settings
 from django.contrib.auth import get_user_model
 from django.contrib.auth.tokens import default_token_generator
 from django.core.mail import send_mail
-from django.utils.encoding import force_bytes
-from django.utils.http import urlsafe_base64_encode
+from django.utils.encoding import force_bytes, force_str
+from django.utils.http import urlsafe_base64_encode, urlsafe_base64_decode
 
 from rest_framework import status
 from rest_framework.permissions import AllowAny, IsAuthenticated
@@ -251,24 +251,103 @@ class SignUpView(APIView):
         serializer.is_valid(raise_exception=True)
         user = serializer.save()
 
-        token, created = Token.objects.get_or_create(user=user)
+        # Generazione del link di verifica
+        uid = urlsafe_base64_encode(force_bytes(user.pk))
+        token = default_token_generator.make_token(user)
+
+        verification_url = (
+            f"{settings.FRONTEND_URL.rstrip('/')}"
+            f"/verify-email?uid={uid}&token={token}"
+        )
+
+        if settings.DEBUG:
+
+            # Durante lo sviluppo mostro SOLO il link pulito
+            print("\n")
+            print("=" * 60)
+            print("LINK VERIFICA EMAIL - COPIA QUESTO")
+            print("=" * 60)
+            print(verification_url)
+            print("=" * 60)
+            print("\n")
+
+        else:
+
+            # In produzione invio la vera email
+            message = (
+                f"Ciao {user.username},\n\n"
+                "Grazie per esserti registrato a Pharma.\n\n"
+                "Per attivare il tuo account, conferma il tuo indirizzo email "
+                "aprendo questo link:\n"
+                f"{verification_url}\n\n"
+                "Se non hai richiesto questa registrazione, ignora questa email."
+            )
+
+            send_mail(
+                subject="Verifica email - Pharma",
+                message=message,
+                from_email=settings.DEFAULT_FROM_EMAIL,
+                recipient_list=[user.email],
+                fail_silently=False,
+            )
 
         return Response(
             {
-                "message": "Registrazione completata.",
-                "token": token.key,
-                "user": {
-                    "id": user.id,
-                    "username": user.username,
-                    "email": user.email,
-                },
+                "message": (
+                    "Registrazione completata! "
+                    "Controlla la tua email per attivare l'account."
+                )
             },
             status=status.HTTP_201_CREATED
         )
 
+#Verica email 
+class VerifyEmailView(APIView):
+    permission_classes = [AllowAny]
+
+    def post(self, request):
+        uid = request.data.get("uid")
+        token = request.data.get("token")
+
+        if not uid or not token:
+            return Response(
+                {"error": "Link di verifica non valido."},
+                status = status.HTTP_400_BAD_REQUEST
+            )
+        try:
+            user_id = force_str(urlsafe_base64_decode(uid))
+            user = User.objects.get(pk=user_id)
+
+        except (TypeError, ValueError, OverflowError, User.DoesNotExist):
+            return Response(
+                {"error": "Link di verifica non valido."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        if not default_token_generator.check_token(user, token):
+            return Response(
+                {"error": "Link scaduto oppure non valido."},
+                status=status.HTTP_400_BAD_REQUEST
+            )
+
+        if user.is_active:
+            return Response(
+                {"message": "Email già verificata. Puoi effettuare l'accesso."},
+                status=status.HTTP_200_OK
+            )
+
+        user.is_active = True
+        user.save(update_fields=["is_active"])
+
+        return Response(
+            {"message": "Email verificata correttamente! Ora puoi accedere."},
+            status=status.HTTP_200_OK
+        )
+
+
+
 
 #SignIn
-
 
 class SignInView(APIView):
     permission_classes = [AllowAny]
