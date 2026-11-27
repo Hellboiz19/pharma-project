@@ -21,7 +21,7 @@ from rest_framework.generics import ListAPIView
 from rest_framework.response import Response
 from rest_framework.views import APIView
 
-from .models import Product, Order, OrderItem,Category
+from .models import Product, Order, OrderItem,Category, Coupon
 from .serializers import (
     CategorySerializer,
     ProductSerializer,
@@ -49,6 +49,7 @@ class CategoryList(ListAPIView):
 
 #OrderCreate
 
+
 class OrderCreate(APIView):
     def post(self, request):
         serializer = OrderCreateSerializer(data=request.data)
@@ -58,6 +59,11 @@ class OrderCreate(APIView):
         delivery_method = data.get("delivery_method", "pickup")
         delivery_address = data.get("delivery_address", "").strip()
         payment_method = data["payment_method"]
+
+        # Recupero il codice coupon inviato dal frontend
+        coupon_code = str(
+            request.data.get("coupon_code", "")
+        ).strip()
 
         if payment_method == "cash" and delivery_method != "pickup":
             return Response(
@@ -88,7 +94,7 @@ class OrderCreate(APIView):
             pid = row["productID"]
             quantities[pid] = quantities.get(pid, 0) + row["quantity"]
 
-        with transaction.atomic():    
+        with transaction.atomic():
 
             products = Product.objects.in_bulk(list(quantities.keys()))
 
@@ -109,38 +115,134 @@ class OrderCreate(APIView):
             if errors:
                 return Response({"errors": errors}, status=400)
 
-        
+            # Calcolo il subtotale dei prodotti
+            subtotal = Decimal("0.00")
+
+            for pid, qty in quantities.items():
+                product = products[pid]
+                subtotal += product.price * qty
+
+            # Verifico il coupon, se inserito
+            coupon = None
+            discount_amount = Decimal("0.00")
+
+            if coupon_code:
+                coupon = Coupon.objects.select_for_update().filter(
+                    code__iexact=coupon_code
+                ).first()
+
+                if coupon is None:
+                    return Response(
+                        {"error": "Coupon non valido."},
+                        status=400
+                    )
+
+                now = timezone.now()
+
+                if not coupon.active:
+                    return Response(
+                        {"error": "Questo coupon non è attivo."},
+                        status=400
+                    )
+
+                if coupon.valid_from and now < coupon.valid_from:
+                    return Response(
+                        {"error": "Questo coupon non è ancora valido."},
+                        status=400
+                    )
+
+                if coupon.valid_until and now > coupon.valid_until:
+                    return Response(
+                        {"error": "Questo coupon è scaduto."},
+                        status=400
+                    )
+
+                if (
+                    coupon.max_uses is not None
+                    and coupon.used_count >= coupon.max_uses
+                ):
+                    return Response(
+                        {"error": "Questo coupon ha raggiunto il limite di utilizzi."},
+                        status=400
+                    )
+
+                if subtotal < coupon.min_order_amount:
+                    return Response(
+                        {
+                            "error": (
+                                f"L'importo minimo per utilizzare "
+                                f"questo coupon è di "
+                                f"{coupon.min_order_amount} €."
+                            )
+                        },
+                        status=400
+                    )
+
+                if coupon.discount_value <= 0:
+                    return Response(
+                        {"error": "Valore del coupon non valido."},
+                        status=400
+                    )
+
+                if coupon.discount_type == "percentage":
+
+                    if coupon.discount_value > 100:
+                        return Response(
+                            {"error": "La percentuale dello sconto non può superare il 100%."},
+                            status=400
+                        )
+
+                    discount_amount = (
+                        subtotal * coupon.discount_value / Decimal("100")
+                    ).quantize(Decimal("0.01"))
+
+                elif coupon.discount_type == "fixed":
+                    discount_amount = min(
+                        coupon.discount_value,
+                        subtotal
+                    )
+
+                else:
+                    return Response(
+                        {"error": "Tipo di sconto non valido."},
+                        status=400
+                    )
+
+            # Creo l'ordine
             order = Order.objects.create(
                 customer_name=data["customer_name"],
                 customer_email=data["customer_email"],
                 customer_phone=data["customer_phone"],
                 delivery_method=delivery_method,
-                delivery_address=(delivery_address if delivery_method == "home" else ""),
+                delivery_address=(
+                    delivery_address if delivery_method == "home" else ""
+                ),
                 shipping_cost=shipping_cost,
                 payment_method=("contanti" if payment_method == "cash" else ""),
+                coupon=coupon,
+                discount_amount=discount_amount,
             )
 
-            total = Decimal("0.00")
-
+            # Creo gli articoli dell'ordine
             for pid, qty in quantities.items():
                 product = products[pid]
 
                 OrderItem.objects.create(
                     order=order,
-                    product=product, 
+                    product=product,
                     unit_price=product.price,
                     quantity=qty,
                 )
 
-                total += product.price * qty
-
-            order.total = total + shipping_cost
+            # Totale finale: prodotti + spedizione - sconto
+            order.total = subtotal + shipping_cost - discount_amount
             order.save()
 
         return Response(
             OrderSerializer(order).data,
             status=201
         )
+
 
 #OrderPay
 
@@ -197,6 +299,22 @@ class OrderPay(APIView):
                     status=400
                 )
 
+            coupon = None
+
+            if order.coupon_id:
+                coupon = Coupon.objects.select_for_update().get(
+                    pk=order.coupon_id
+                )
+
+                if (
+                    coupon.max_uses is not None
+                    and coupon.used_count >= coupon.max_uses
+                ):
+                    return Response(
+                        {"error": "Il coupon ha raggiunto il limite di utilizzi."},
+                        status=400
+                    )
+
             to_update = []
 
             # Controllo nuovamente la disponibilità dei prodotti
@@ -223,6 +341,10 @@ class OrderPay(APIView):
             for product, qty in to_update:
                 product.quantity -= qty
                 product.save()
+
+            if coupon:
+                coupon.used_count += 1
+                coupon.save(update_fields=["used_count"])    
 
             # Confermo il pagamento simulato
             order.status = "paid"

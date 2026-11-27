@@ -1,7 +1,7 @@
 from django.contrib import admin, messages
 from django.db import transaction
 from django.utils import timezone
-from .models import Product, Order, OrderItem, Category
+from .models import Product, Order, OrderItem, Category, Coupon
 
 
 @admin.register(Product)
@@ -59,6 +59,19 @@ def confirm_cash_payment(modeladmin, request, queryset):
                 if order.payment_method != "contanti":
                     raise ValueError("L'ordine non prevede pagamento in contanti.")
 
+                coupon = None
+
+                if order.coupon_id:
+                    coupon = Coupon.objects.select_for_update().get(
+                        pk=order.coupon_id
+                    )
+
+                    if (
+                        coupon.max_uses is not None
+                        and coupon.used_count >= coupon.max_uses
+                    ):
+                        raise ValueError("Il coupon ha raggiunto il limite di utilizzi.")
+
                 products_to_update = []
 
                 # Verifica disponibilità prodotti
@@ -82,6 +95,10 @@ def confirm_cash_payment(modeladmin, request, queryset):
                 for product, quantity in products_to_update:
                     product.quantity -= quantity
                     product.save(update_fields=["quantity"])
+
+                if coupon:
+                    coupon.used_count += 1
+                    coupon.save(update_fields=["used_count"])    
 
                 # Conferma incasso
                 order.status = "paid"
@@ -162,4 +179,24 @@ class OrderAdmin(admin.ModelAdmin):
             obj.order_status = "completed"
 
         super().save_model(request, obj, form, change)
+#Coupon
+
+@admin.register(Coupon)
+class CouponAdmin(admin.ModelAdmin):
+    list_display = (
+        "code",
+        "discount_type",
+        "discount_value",
+        "valid_from",
+        "valid_until",
+        "active",
+        "used_count",
+        "max_uses",
+    )
+
+    list_filter = ("discount_type", "active")
+
+    search_fields = ("code",)
+
+    readonly_fields = ("used_count",)
 

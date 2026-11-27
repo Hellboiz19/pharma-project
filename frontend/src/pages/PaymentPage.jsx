@@ -71,6 +71,7 @@ function PaymentPage({ cart, onClear }) {
   const [deliveryAddress, setDeliveryAddress] = useState("");
   const [paymentMethod, setPaymentMethod] = useState("card");
   const [cashOrder, setCashOrder] = useState(null);
+  const [couponCode, setCouponCode] = useState("");
 
   const total = getCartTotal(cart);
   const shippingCost = deliveryMethod === "home" ? 5 : 0;
@@ -131,6 +132,7 @@ function PaymentPage({ cart, onClear }) {
               deliveryMethod === "home" ? deliveryAddress : "",
 
             payment_method: paymentMethod,
+            coupon_code: couponCode.trim(),
 
             items: cart.map((item) => ({
               productID: item.productID,
@@ -244,6 +246,15 @@ function PaymentPage({ cart, onClear }) {
             </div>
           ))}
 
+          {Number(cashOrder.discount_amount || 0) > 0 && (
+            <div className="summary-row">
+              <span>Sconto coupon</span>
+              <span>
+                -{formatPrice(Number(cashOrder.discount_amount))}
+              </span>
+            </div>
+          )}
+
           <h3 className="summary-row">
             <span>Totale da pagare al ritiro</span>
             <span>{formatPrice(cashOrder.total)}</span>
@@ -306,6 +317,15 @@ function PaymentPage({ cart, onClear }) {
             </div>
 
           ))}
+
+          {Number(paidOrder.discount_amount || 0) > 0 && (
+            <div className="summary-row">
+              <span>Sconto coupon</span>
+              <span>
+                -{formatPrice(Number(paidOrder.discount_amount))}
+              </span>
+            </div>
+          )}
 
           <h3 className="summary-row">
 
@@ -471,7 +491,20 @@ function PaymentPage({ cart, onClear }) {
             )}
 
           </div>
+          
+          <h2>Codice coupon</h2>
 
+          <label>
+            Inserisci il codice promozionale
+
+            <input
+              type="text"
+              value={couponCode}
+              onChange={(e) => setCouponCode(e.target.value)}
+              placeholder="Es. SCONTO10"
+              disabled={orderId !== null}
+            />
+          </label>
             
           {paymentMethod === "card" ? (
           <>

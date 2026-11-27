@@ -61,7 +61,7 @@ class OrderItemSerializer(serializers.ModelSerializer):
 
 class OrderSerializer(serializers.ModelSerializer):
     items = OrderItemSerializer(many=True, read_only=True)
-
+ 
     class Meta:
         model = Order
         fields = [
@@ -72,6 +72,7 @@ class OrderSerializer(serializers.ModelSerializer):
             "delivery_method",
             "delivery_address",
             "shipping_cost",
+            "discount_amount",
             "status",
             "order_status",
             "delivery_status",
